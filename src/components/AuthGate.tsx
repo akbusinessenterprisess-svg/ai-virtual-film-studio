@@ -25,7 +25,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!auth || !db) return;
+    const firestore = db;
+    if (!auth || !firestore) return;
     return onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setChecking(Boolean(nextUser));
@@ -40,7 +41,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         if (token.claims.admin === true) {
           setAccessStatus("active");
         } else {
-          const profile = await getDoc(doc(db, "users", nextUser.uid));
+          const profile = await getDoc(doc(firestore, "users", nextUser.uid));
           const savedStatus = profile.exists() ? profile.data().status : "pending";
           setAccessStatus(
             savedStatus === "active" || savedStatus === "suspended" || savedStatus === "expired"
