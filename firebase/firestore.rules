@@ -5,23 +5,45 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function ownsProject() {
+      return signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
     match /users/{userId} {
-      allow read, create, update: if signedIn() && request.auth.uid == userId;
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'accountType', 'createdAt', 'updatedAt'])
+        && request.resource.data.accountType == 'customer';
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt']);
       allow delete: if false;
     }
 
     match /projects/{projectId} {
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid;
-      allow read, update: if signedIn()
-        && resource.data.ownerId == request.auth.uid;
-      allow delete: if signedIn()
-        && resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if ownsProject();
     }
 
     match /jobs/{jobId} {
       allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
       allow write: if false;
+    }
+
+    match /subscriptions/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    match /usage/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
