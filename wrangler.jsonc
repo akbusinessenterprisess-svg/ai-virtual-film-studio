@@ -3,7 +3,6 @@
   "name": "ai-virtual-film-studio",
   "compatibility_date": "2026-12-29",
   "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS"
+    "directory": "./dist"
   }
 }
