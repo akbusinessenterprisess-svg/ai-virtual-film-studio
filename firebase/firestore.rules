@@ -13,8 +13,9 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn()
         && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['displayName', 'email', 'accountType', 'createdAt', 'updatedAt'])
-        && request.resource.data.accountType == 'customer';
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'accountType', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.accountType == 'customer'
+        && request.resource.data.status == 'pending';
       allow update: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt']);
