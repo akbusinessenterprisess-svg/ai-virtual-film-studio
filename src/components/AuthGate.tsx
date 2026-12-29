@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
+  sendEmailVerification,
   updateProfile,
   type User,
 } from "firebase/auth";
@@ -11,7 +12,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { Aperture, LockKeyhole, LogOut, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { auth, db, firebaseConfigured } from "../lib/firebase";
 
-type AccessStatus = "pending" | "active" | "suspended" | "expired" | "unavailable";
+type AccessStatus = "pending" | "active" | "suspended" | "expired" | "unavailable" | "owner-unverified";
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -23,6 +24,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     const firestore = db;
@@ -38,7 +40,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       }
       try {
         const token = await nextUser.getIdTokenResult();
-        if (token.claims.admin === true) {
+        const isOwnerEmail = nextUser.email?.toLowerCase() === "akbusinessenterprisess@gmail.com";
+        if (isOwnerEmail && token.claims.email_verified === true) {
+          setAccessStatus("active");
+        } else if (isOwnerEmail) {
+          setAccessStatus("owner-unverified");
+        } else if (token.claims.admin === true) {
           setAccessStatus("active");
         } else {
           const profile = await getDoc(doc(firestore, "users", nextUser.uid));
@@ -109,12 +116,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (accessStatus !== "active") {
     const messages: Record<Exclude<AccessStatus, "active">, { title: string; body: string }> = {
       pending: { title: "Your access request is pending.", body: "Your account has been created, but your private studio is not active yet. The owner must verify payment and approve your account." },
+      "owner-unverified": { title: "Verify your owner email.", body: "We found the studio owner account. Verify this email address to activate owner access, then sign out and sign back in." },
       suspended: { title: "Your studio access is paused.", body: "Please contact the studio owner to review or restore your access." },
       expired: { title: "Your subscription has expired.", body: "Contact the studio owner to arrange renewal and reactivate your workspace." },
       unavailable: { title: "Access could not be verified.", body: "Please try again shortly. Your workspace remains locked until account status can be checked securely." },
     };
     const message = messages[accessStatus];
-    return <div className="access-screen"><div className="access-card"><div className="access-icon"><ShieldCheck size={30} /></div><div className="eyebrow">AI VIRTUAL FILM STUDIO</div><h1>{message.title}</h1><p>{message.body}</p>{error && <div className="auth-error">{error}</div>}<button className="secondary-button" onClick={() => void signOut(auth!)}><LogOut size={15} /> Sign out</button></div></div>;
+    return <div className="access-screen"><div className="access-card"><div className="access-icon"><ShieldCheck size={30} /></div><div className="eyebrow">AI VIRTUAL FILM STUDIO</div><h1>{message.title}</h1><p>{message.body}</p>{error && <div className="auth-error">{error}</div>}{notice && <div className="auth-notice">{notice}</div>}{accessStatus === "owner-unverified" && <button className="primary-button" onClick={async () => { try { await sendEmailVerification(user!); setNotice("Verification email sent. Check your inbox and spam folder."); } catch (err) { setError(err instanceof Error ? err.message : "Could not send verification email."); } }}>Send verification email</button>}<button className="secondary-button" onClick={() => void signOut(auth!)}><LogOut size={15} /> Sign out</button></div></div>;
   }
 
   return <><div className="auth-session-bar"><span>Signed in as <b>{user.displayName || user.email}</b></span><button onClick={() => void signOut(auth!)}><LogOut size={14} /> Sign out</button></div>{children}</>;
