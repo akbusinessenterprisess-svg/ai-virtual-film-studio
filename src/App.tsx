@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
-  Aperture, AudioLines, Box, Camera, Check, ChevronDown, Clapperboard,
-  Cloud, Download, Film, FolderOpen, Image, Layers3, LayoutDashboard,
+  Aperture, Box, Camera, Check, ChevronDown, Clapperboard,
+  Cloud, Film, FolderOpen, Image, Layers3, LayoutDashboard,
   MonitorPlay, Moon, Play, Plus, Settings, Shirt, Sparkles, Square,
   Upload, UserRound, WandSparkles, X,
 } from "lucide-react";
@@ -134,7 +135,6 @@ export default function App() {
     setNotice(`Project “${name}” created in this browser session. Cloud persistence is not configured yet.`);
   }
 
-  const activeProject = projects[0];
 
   return (
     <div className="app-shell">
@@ -200,7 +200,7 @@ export default function App() {
   );
 }
 
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return <div className="stat-card"><div className="stat-icon">{icon}</div><div><span>{label}</span><b>{value}</b></div></div>;
 }
 function ProjectList({ projects }: { projects: Project[] }) {
