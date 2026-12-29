@@ -5,11 +5,13 @@ import {
   Aperture, Box, Camera, Check, ChevronDown, Clapperboard,
   Cloud, Film, FolderOpen, Image, Layers3, LayoutDashboard,
   MonitorPlay, Moon, Play, Plus, Settings, Shirt, Sparkles, Square,
-  Upload, UserRound, WandSparkles, X,
+  Upload, UserRound, WandSparkles, X, Trash2,
 } from "lucide-react";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, where } from "firebase/firestore";
+import { auth, db } from "./lib/firebase";
 
 type Section = "Overview" | "Live Camera" | "Video Editor" | "Backgrounds" | "Costumes" | "Characters" | "3D Props" | "AI Effects" | "My Projects" | "Settings";
-type Project = { id: number; name: string; type: string; updated: string; status: string };
+type Project = { id: string; name: string; type: string; updated: string; status: string };
 
 const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
   { label: "Overview", icon: LayoutDashboard },
@@ -24,11 +26,7 @@ const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
   { label: "Settings", icon: Settings },
 ];
 
-const initialProjects: Project[] = [
-  { id: 1, name: "Royal Palace Sequence", type: "Film scene", updated: "Demo project", status: "Concept" },
-  { id: 2, name: "Music Video – Blue Hour", type: "Music video", updated: "Demo project", status: "Concept" },
-  { id: 3, name: "Product Advertisement", type: "Advertisement", updated: "Demo project", status: "Concept" },
-];
+const initialProjects: Project[] = [];
 
 const descriptions: Record<Section, string> = {
   Overview: "Your creative workspace for virtual production.",
@@ -45,7 +43,7 @@ const descriptions: Record<Section, string> = {
 
 function StudioApp() {
   const [section, setSection] = useState<Section>("Overview");
-  const [projects, setProjects] = useState(initialProjects);
+  const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [projectName, setProjectName] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState("Welcome to your virtual production workspace.");
@@ -60,6 +58,22 @@ function StudioApp() {
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  useEffect(() => {
+    const currentUser = auth?.currentUser;
+    if (!db || !currentUser) {
+      setNotice("Cloud project storage is unavailable. Sign in again or check Firebase configuration.");
+      return;
+    }
+    const projectsQuery = query(collection(db, "projects"), where("ownerId", "==", currentUser.uid));
+    return onSnapshot(projectsQuery, (snapshot) => {
+      const saved = snapshot.docs.map((item) => {
+        const data = item.data();
+        return { id: item.id, name: String(data.name || "Untitled project"), type: String(data.type || "Film project"), updated: "Saved in cloud", status: String(data.status || "Draft") };
+      });
+      setProjects(saved);
+    }, (error) => setNotice(`Cloud project sync error: ${error.message}`));
   }, []);
 
   async function startCamera() {
@@ -126,14 +140,21 @@ function StudioApp() {
     setRecording(false);
   }
 
-  function createProject() {
+  async function createProject() {
     const name = projectName.trim();
-    if (!name) return;
-    setProjects((items) => [{ id: Date.now(), name, type: "New project", updated: "Just now", status: "Draft" }, ...items]);
-    setProjectName("");
-    setShowCreate(false);
-    setSection("My Projects");
-    setNotice(`Project “${name}” created in this browser session. Cloud persistence is not configured yet.`);
+    const currentUser = auth?.currentUser;
+    if (!name || !db || !currentUser) { setNotice("Cannot save project: cloud database or signed-in account is unavailable."); return; }
+    try {
+      await addDoc(collection(db, "projects"), { ownerId: currentUser.uid, name, type: "Film project", status: "Draft", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      setProjectName(""); setShowCreate(false); setSection("My Projects");
+      setNotice(`“${name}” has been saved to your private Firestore project library.`);
+    } catch (error) { setNotice(`Project could not be saved: ${error instanceof Error ? error.message : "Unknown error"}`); }
+  }
+
+  async function removeProject(projectId: string) {
+    if (!db) return;
+    try { await deleteDoc(doc(db, "projects", projectId)); setNotice("Project deleted from your cloud library."); }
+    catch (error) { setNotice(`Could not delete project: ${error instanceof Error ? error.message : "Unknown error"}`); }
   }
 
 
@@ -180,7 +201,7 @@ function StudioApp() {
             <div className="section-row"><div><h3>Production modules</h3><p>Choose a workspace to continue.</p></div><button className="text-button" onClick={() => setSection("Video Editor")}>Open editor <span>↗</span></button></div>
             <div className="module-grid">{nav.slice(1, 9).map(({ label, icon: Icon }, i) => <button className="module-card" key={label} onClick={() => setSection(label)}><div className={`module-icon tone-${i % 4}`}><Icon size={20} /></div><b>{label}</b><span>{i === 0 ? "Camera preview & recording" : i === 1 ? "Arrange your video scenes" : i === 2 ? "Build your virtual world" : i === 3 ? "Plan character wardrobe" : i === 4 ? "Save visual identities" : i === 5 ? "Add objects to your set" : i === 6 ? "AI transformation workspace" : "Your production assets"}</span><i>Open workspace ↗</i></button>)}</div>
             <div className="section-row"><div><h3>Recent projects</h3><p>Pick up where you left off.</p></div><button className="text-button" onClick={() => setSection("My Projects")}>View all <span>↗</span></button></div>
-            <ProjectList projects={projects.slice(0, 3)} />
+            <ProjectList projects={projects.slice(0, 3)} onDelete={removeProject} />
             <p className="footnote">*8K is a planned export target. Actual capture and rendering require compatible hardware and a connected processing service.</p>
           </>}
 
@@ -189,7 +210,7 @@ function StudioApp() {
             <div className="settings-panel"><h3>Capture settings</h3><label>Preview target<select value={quality} onChange={(e) => setQuality(e.target.value)}><option>1080p preview</option><option>720p preview</option><option>4K target (requires supported camera)</option><option>8K target (requires supported camera)</option></select></label><div className="setting-note"><Check size={15} /> Camera access is handled by your browser.</div><div className="setting-note"><Cloud size={15} /> Cloud recording and AI processing are not connected yet.</div><div className="setting-note"><Upload size={15} /> Current recording downloads to this device.</div><p className="footnote">Browser recording uses a supported MediaRecorder codec. Selecting an export target does not change the camera's native resolution.</p></div>
           </div>}
 
-          {section === "My Projects" && <><div className="section-row"><div><h3>All projects</h3><p>{projects.length} projects in this session.</p></div><button className="primary-button" onClick={() => setShowCreate(true)}><Plus size={16} /> New project</button></div><ProjectList projects={projects} /></>}
+          {section === "My Projects" && <><div className="section-row"><div><h3>All projects</h3><p>{projects.length} projects saved in your cloud library.</p></div><button className="primary-button" onClick={() => setShowCreate(true)}><Plus size={16} /> New project</button></div><ProjectList projects={projects} onDelete={removeProject} /></>}
 
           {section !== "Overview" && section !== "Live Camera" && section !== "My Projects" && <div className="coming-panel"><div className="coming-icon"><WandSparkles size={28} /></div><div className="eyebrow">WORKSPACE MODULE</div><h2>{section}</h2><p>{descriptions[section]}</p><div className="coming-status"><span className="status-dot" /> Interface foundation planned · Integration pending</div><button className="secondary-button" onClick={() => setSection("Overview")}>Back to overview</button></div>}
         </div>
@@ -204,8 +225,9 @@ function StudioApp() {
 function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return <div className="stat-card"><div className="stat-icon">{icon}</div><div><span>{label}</span><b>{value}</b></div></div>;
 }
-function ProjectList({ projects }: { projects: Project[] }) {
-  return <div className="project-list">{projects.map((p) => <div className="project-row" key={p.id}><div className="project-thumb"><Clapperboard size={20} /></div><div className="project-info"><b>{p.name}</b><span>{p.type} · {p.updated}</span></div><span className="project-status">{p.status}</span><button className="icon-button" title="Open project"><Play size={15} /></button></div>)}</div>;
+function ProjectList({ projects, onDelete }: { projects: Project[]; onDelete: (id: string) => void }) {
+  if (!projects.length) return <div className="coming-panel"><div className="coming-icon"><FolderOpen size={28} /></div><h2>No saved projects yet</h2><p>Create your first film project. It will be stored in your private Firebase cloud library and appear here when you sign in again.</p></div>;
+  return <div className="project-list">{projects.map((p) => <div className="project-row" key={p.id}><div className="project-thumb"><Clapperboard size={20} /></div><div className="project-info"><b>{p.name}</b><span>{p.type} · {p.updated}</span></div><span className="project-status">{p.status}</span><button className="icon-button" title="Open project" onClick={() => window.alert(`Project: ${p.name}\nProject editing workspace is the next milestone.`)}><Play size={15} /></button><button className="icon-button" title="Delete project" onClick={() => { if (window.confirm(`Delete “${p.name}”? This cannot be undone.`)) onDelete(p.id); }}><Trash2 size={14} /></button></div>)}</div>;
 }
 
 
