@@ -21,3 +21,10 @@
 .auth-session-bar b{color:#e6edf9}
 .auth-session-bar button{display:flex;align-items:center;gap:5px;background:transparent;border:0;color:#a9c5ff;font-size:9px}
 @media(max-width:720px){.auth-session-bar{top:56px;right:8px}.firebase-demo-banner{font-size:9px}}
+
+.access-screen{min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#1b3151,transparent 55%),#090d17}
+.access-card{width:min(460px,100%);padding:32px;background:#111a28;border:1px solid #30415d;border-radius:16px;box-shadow:0 25px 80px #0008;text-align:center}
+.access-icon{width:58px;height:58px;margin:0 auto 20px;display:grid;place-items:center;border-radius:16px;background:#223754;color:#a9c4fa}
+.access-card h1{font:800 25px Manrope;letter-spacing:-.8px;margin:12px 0}
+.access-card p{font-size:12px;line-height:1.7;color:#aab8ce;margin:12px 0 22px}
+.access-card .secondary-button{margin-top:14px}
