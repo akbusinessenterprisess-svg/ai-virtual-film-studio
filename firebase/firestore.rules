@@ -5,8 +5,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isStudioOwner() {
+      return signedIn()
+        && request.auth.token.email == "akbusinessenterprisess@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
     function hasStudioAccess() {
       return signedIn() && (
+        isStudioOwner() ||
         request.auth.token.admin == true ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
