@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { AuthGate } from "./components/AuthGate";
 import {
   Aperture, Box, Camera, Check, ChevronDown, Clapperboard,
   Cloud, Film, FolderOpen, Image, Layers3, LayoutDashboard,
@@ -42,7 +43,7 @@ const descriptions: Record<Section, string> = {
   Settings: "Application preferences and integration status.",
 };
 
-export default function App() {
+function StudioApp() {
   const [section, setSection] = useState<Section>("Overview");
   const [projects, setProjects] = useState(initialProjects);
   const [projectName, setProjectName] = useState("");
@@ -205,4 +206,9 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: s
 }
 function ProjectList({ projects }: { projects: Project[] }) {
   return <div className="project-list">{projects.map((p) => <div className="project-row" key={p.id}><div className="project-thumb"><Clapperboard size={20} /></div><div className="project-info"><b>{p.name}</b><span>{p.type} · {p.updated}</span></div><span className="project-status">{p.status}</span><button className="icon-button" title="Open project"><Play size={15} /></button></div>)}</div>;
+}
+
+
+export default function App() {
+  return <AuthGate><StudioApp /></AuthGate>;
 }
