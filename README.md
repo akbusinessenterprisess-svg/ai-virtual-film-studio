@@ -1,16 +1,23 @@
 # AI Virtual Film Studio
 
-A cloud-first virtual production workspace by Digital Business AI Technologies.
+A responsive virtual-production workspace by Digital Business AI Technologies.
 
-## MVP status
-This repository contains the web application foundation: responsive dashboard, studio navigation, project workspace shell, camera preview/recording, and deployment scaffolding. AI transformations, cloud rendering, Android packaging, desktop packaging, and native 8K capture are planned integrations—not yet implemented.
+## Current working foundation
+- Responsive React + TypeScript + Vite studio interface.
+- Browser camera preview and local MediaRecorder recording where supported.
+- Firebase email/password authentication when Firebase is configured.
+- New customer registrations are created with `status: "pending"`.
+- Studio workspace is locked until a trusted owner activates the account.
+- Cloudflare Worker static-asset deployment configuration.
+
+## Important product status
+The current repository is an early commercial foundation, not yet a complete AI film-rendering product. AI background segmentation/replacement, costumes, character generation, 3D prop rendering, timeline editing, cloud media storage, GPU rendering, project sync, and an in-app owner console still require implementation. Do not advertise these as operational until their integrations are deployed and tested. The browser recorder does not guarantee native 4K/8K output.
 
 ## Stack
 - React + TypeScript + Vite
-- Firebase Authentication and Firestore (optional until configured)
-- Cloudflare Pages for hosting
-- Cloudflare Worker API scaffold
-- Cloudflare R2 and GPU rendering are future integrations
+- Firebase Authentication + Firestore (optional until configured)
+- Cloudflare Workers static assets
+- Future: Cloudflare R2, Queues, and an on-demand GPU/FFmpeg rendering service
 
 ## Local development
 1. Install Node.js 20 or newer.
@@ -21,30 +28,30 @@ This repository contains the web application foundation: responsive dashboard, s
 ## Build
 `npm run build`
 
-## Deploy
-Connect this repository to Cloudflare Pages:
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Node version: 20+
+## Cloudflare Worker deployment
+The repository includes `wrangler.jsonc` and a GitHub Actions workflow. Add these two repository Actions secrets before automatic deployment can run:
+- `CLOUDFLARE_API_TOKEN` — a token with permission to deploy Workers.
+- `CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account ID.
 
-Set the environment variables from `.env.example` in the Cloudflare Pages project.
+After both secrets are configured, every successful push to `main` builds the app and deploys the `dist` directory to the Worker named `ai-virtual-film-studio`. If either secret is missing, the workflow still builds but skips deployment.
 
-## Security
-Never commit API keys, service-account JSON, R2 secrets, or GPU provider credentials. AI provider credentials must remain server-side.
-
-## Resolution note
-The interface can select 1080p, 4K, and 8K as intended export targets. Actual capture/export availability depends on camera hardware, browser support, codecs, and a future rendering backend. The current browser recorder does not guarantee native 4K/8K output.
-
-## Paid SaaS foundation
-The application includes an optional Firebase Authentication gate. When Firebase web configuration is supplied, customers can register/sign in with email and password. When configuration is absent, the dashboard remains in clearly labelled demo mode.
-
-Before enabling customer accounts:
+## Firebase customer access setup
 1. Create a dedicated Firebase project for this studio.
 2. Enable Authentication > Sign-in method > Email/Password.
 3. Create a Firestore database.
 4. Publish `firebase/firestore.rules`.
-5. Add the `VITE_FIREBASE_*` web app settings as Cloudflare Worker/Pages build environment variables and redeploy.
+5. Add all `VITE_FIREBASE_*` values from `.env.example` to the build environment and redeploy.
 
-Customer profile documents are self-owned. Subscription and usage documents are client read-only; payment status and credit balances must be written by a trusted server-side payment webhook, never by the browser. Admin privileges must be assigned through Firebase custom claims using a trusted Admin SDK process, not by a user-editable profile field.
+New customer profiles are created with `status: "pending"`. The browser cannot change the status field. For the current manual-approval MVP, the owner must verify payment and change that user's `users/{uid}.status` field to `active` using the trusted Firebase Console. Use `suspended` or `expired` to pause/restrict access. Do not let customers edit these fields.
 
-This is the account-access foundation only. Subscription checkout, payment verification, project cloud sync, media uploads, and GPU/AI job processing still need implementation.
+For an in-app admin console, use a trusted server-side endpoint and Firebase Admin SDK/custom claims. Never put service-account credentials or admin secrets in frontend code or GitHub source files.
+
+## Security
+- Customer profile reads are restricted to the signed-in owner of that profile.
+- Customer signup can only create a pending customer profile.
+- Customers cannot modify account status, subscription records, or usage/credit records.
+- Project access is owner-scoped.
+- API provider credentials and service-account credentials must remain server-side.
+
+## Resolution note
+The capture target depends on the device camera, browser, codecs, and connected rendering infrastructure. Selecting 4K or 8K in a UI does not itself produce native 4K/8K footage.
